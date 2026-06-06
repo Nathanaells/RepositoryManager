@@ -1,10 +1,10 @@
-# RepositoryManager Test Scenarios
+# Repository Test Notes
 
-This document describes the test scenarios that can be used to verify the public API of the `Repository` class.
+This document outlines the scenarios that should be verified for the `Repository` class.
 
-## Scope
+## Public API
 
-The `Repository` class exposes the following public methods:
+The repository exposes the following operations:
 
 - `Initialize()`
 - `Register(string itemName, string itemContent, int itemType)`
@@ -12,80 +12,98 @@ The `Repository` class exposes the following public methods:
 - `GetType(string itemName)`
 - `Deregister(string itemName)`
 
-The class depends on:
+The implementation depends on:
 
 - `IStorage`
-- `IEnumerable<IContentValidator>`
+- `IContentValidator`
 
-## Test Scenarios
+---
 
-### 1. Register
+## Register
 
-`Register()` validates the item type, selects an appropriate validator, validates content, and stores the item.
+The registration flow is responsible for validating the content type, selecting a validator, validating the content, and storing the item.
 
-Test scenarios:
+Things worth testing:
 
-- Register a valid JSON item and verify it is stored successfully.
-- Register a valid XML item and verify it is stored successfully.
-- Register an item with an unsupported `itemType` and verify `InvalidOperationException` is thrown with the message `Unsupported content type.`
-- Register an item when no validator matches the content type and verify `InvalidOperationException` is thrown with the message `No validator found for the specified content type.`
-- Register an item when the validator returns `false` and verify `InvalidOperationException` is thrown with the message `Validation failed.`
-- Register an item whose name already exists in storage and verify `DuplicateItemException` is thrown.
+- Registering a valid JSON item.
+- Registering a valid XML item.
+- Attempting to register an unsupported content type.
+- Attempting to register a content type for which no validator is available.
+- Handling validator failures.
+- Preventing duplicate registrations.
 
-### 2. Retrieve
+Expected behavior:
 
-`Retrieve()` returns the stored content for the specified item name.
+- Unsupported content types should result in an `InvalidOperationException`.
+- Missing validators should result in an `InvalidOperationException`.
+- Validation failures should prevent the item from being stored.
+- Existing item names should not be overwritten and should raise a `DuplicateItemException`.
 
-Test scenarios:
+---
 
-- Retrieve an existing item and verify the stored content is returned.
-- Retrieve a non-existing item and verify `ItemNotFoundException` is thrown.
+## Retrieve
 
-### 3. GetType
+The repository should return the content associated with the specified item name.
 
-`GetType()` returns the numeric value of the stored content type.
+Things worth testing:
 
-Test scenarios:
+- Retrieving an existing item.
+- Retrieving an item that does not exist.
 
-- Get the type of an existing item and verify the expected enum value is returned as `int`.
-- Get the type of a non-existing item and verify `ItemNotFoundException` is thrown.
+Expected behavior:
 
-### 4. Deregister
+- Existing items return their stored content.
+- Missing items raise an `ItemNotFoundException`.
 
-`Deregister()` removes an item from storage.
+---
 
-Test scenarios:
+## GetType
 
-- Deregister an existing item and verify it is removed successfully.
-- Deregister a non-existing item and verify `ItemNotFoundException` is thrown.
+The repository should return the content type associated with the item.
 
-## Suggested Validation Points
+Things worth testing:
 
-When writing unit tests, also verify these behaviors:
+- Reading the type of an existing item.
+- Reading the type of a missing item.
 
-- The correct validator is selected using `CanHandle(ContentType)`.
-- `Validate(string content)` is called before storing the item.
-- Storage receives the expected `RepositoryItem` values: `Name`, `Content`, and `ContentType`.
-- Duplicate registration relies on the storage result from `Add()`.
+Expected behavior:
 
-## Example Test Matrix
+- Existing items return the correct enum value as an integer.
+- Missing items raise an `ItemNotFoundException`.
 
-| Method         | Case                  | Expected Result             |
-| -------------- | --------------------- | --------------------------- |
-| `Initialize()` | Called once           | No exception                |
-| `Register()`   | Unsupported type      | `InvalidOperationException` |
-| `Register()`   | No matching validator | `InvalidOperationException` |
-| `Register()`   | Validation fails      | `InvalidOperationException` |
-| `Register()`   | Duplicate item        | `DuplicateItemException`    |
-| `Retrieve()`   | Item exists           | Content returned            |
-| `Retrieve()`   | Item missing          | `ItemNotFoundException`     |
-| `GetType()`    | Item exists           | Type returned as `int`      |
-| `Deregister()` | Item exists           | Item removed                |
-| `Deregister()` | Item missing          | `ItemNotFoundException`     |
+---
+
+## Deregister
+
+The deregistration flow removes an item from storage.
+
+Things worth testing:
+
+- Removing an existing item.
+- Removing an item that does not exist.
+
+Expected behavior:
+
+- Existing items are removed successfully.
+- Missing items raise an `ItemNotFoundException`.
+
+---
+
+## Additional Checks
+
+Besides verifying the public API, it may be useful to confirm that:
+
+- The correct validator is selected for the requested content type.
+- Validation occurs before the item is stored.
+- The storage layer receives the expected item values.
+- Duplicate detection relies on the storage result rather than repository-side assumptions.
+
+---
 
 ## Notes
 
-- The repository uses constructor injection for setup, so there is no dedicated initialization behavior beyond object construction.
-- `Initialize()` is currently a no-op and can be covered with a simple "does not throw" test if needed.
-- `Repository` currently treats a missing item as a `null` result from `IStorage.Get(string itemName)`, so unit tests should use a mock or fake storage that can simulate that case.
-- If unit tests are added later, mocks or fakes for `IStorage` and `IContentValidator` will make the scenarios easier to isolate.
+The repository is configured through constructor injection, so there is currently no initialization logic beyond object construction.
+
+`Initialize()` is intentionally left empty and only exists to satisfy the required contract.
+
+For unit testing, using fakes or mocks for `IStorage` and `IContentValidator` makes it easier to isolate repository behavior from storage and validation concerns.
